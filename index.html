@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Polymarket 市场情绪指数</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .refresh-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 20px auto;
+            transition: all 0.3s;
+        }
+
+        .refresh-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .refresh-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .event-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .event-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .event-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .event-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .event-icon {
+            font-size: 32px;
+            flex-shrink: 0;
+        }
+
+        .event-title {
+            flex: 1;
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a1a;
+            line-height: 1.4;
+        }
+
+        .event-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .event-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .sentiment-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sentiment-label {
+            font-size: 12px;
+            color: #666;
+            width: 60px;
+        }
+
+        .sentiment-progress {
+            flex: 1;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .sentiment-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .sentiment-value {
+            font-size: 18px;
+            font-weight: 700;
+            min-width: 80px;
+            text-align: right;
+        }
+
+        .sentiment-trend {
+            font-size: 14px;
+            margin-left: 5px;
+        }
+
+        .view-ai-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: all 0.3s;
+        }
+
+        .view-ai-btn:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        .update-time {
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            margin-top: 20px;
+            opacity: 0.8;
+        }
+
+        /* 详情页样式 */
+        .detail-page {
+            display: none;
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .detail-page.active {
+            display: block;
+        }
+
+        .back-btn {
+            background: transparent;
+            border: none;
+            color: #667eea;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 20px;
+            padding: 0;
+        }
+
+        .back-btn:hover {
+            color: #764ba2;
+        }
+
+        .detail-header {
+            margin-bottom: 20px;
+        }
+
+        .detail-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 5px;
+        }
+
+        .detail-subtitle {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .sentiment-gauge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            padding: 30px 20px;
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .gauge-emoji {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .gauge-value {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .gauge-label {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .gauge-bar {
+            width: 100%;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .gauge-bar-fill {
+            height: 100%;
+            background: white;
+            border-radius: 6px;
+            transition: width 0.5s ease;
+        }
+
+        .trend-chart {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .trend-chart-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        #trendChart {
+            width: 100%;
+            height: 250px;
+        }
+
+        .ai-section {
+            margin-bottom: 20px;
+        }
+
+        .ai-section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ai-module {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .ai-module-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .ai-module-icon {
+            font-size: 20px;
+        }
+
+        .ai-module-content {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #555;
+            white-space: pre-wrap;
+        }
+
+        .ai-loading {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .ai-loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s ease-in-out infinite;
+            border-radius: 8px;
+            height: 100px;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .error-message {
+            background: #fee;
+            border: 1px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        /* 响应式 */
+        @media (max-width: 480px) {
+            body {
+                padding: 15px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .event-card {
+                padding: 15px;
+            }
+
+            .detail-page {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 首页 - 事件列表 -->
+        <div id="homePage">
+            <div class="header">
+                <h1>📊 Polymarket 市场情绪指数</h1>
+                <p>实时追踪热门事件的群众情绪</p>
+            </div>
+
+            <button class="refresh-btn" id="refreshBtn" onclick="loadMarkets()">
+                <span>🔄</span>
+                <span>刷新数据</span>
+            </button>
+
+            <div class="event-list" id="eventList">
+                <!-- 事件卡片将动态插入这里 -->
+            </div>
+
+            <div class="update-time" id="updateTime"></div>
+        </div>
+
+        <!-- 详情页 - AI 解读 -->
+        <div id="detailPage" class="detail-page">
+            <button class="back-btn" onclick="showHomePage()">
+                ← 返回
+            </button>
+
+            <div class="detail-header">
+                <div class="detail-title" id="detailTitle"></div>
+                <div class="detail-subtitle" id="detailSubtitle"></div>
+            </div>
+
+            <div class="sentiment-gauge">
+                <div class="gauge-emoji" id="gaugeEmoji"></div>
+                <div class="gauge-value" id="gaugeValue"></div>
+                <div class="gauge-label" id="gaugeLabel"></div>
+                <div class="gauge-bar">
+                    <div class="gauge-bar-fill" id="gaugeBarFill"></div>
+                </div>
+            </div>
+
+            <div class="trend-chart">
+                <div class="trend-chart-title">📈 7天趋势图</div>
+                <div id="trendChart"></div>
+            </div>
+
+            <div class="ai-section">
+                <div class="ai-section-title">
+                    <span>🤖</span>
+                    <span>AI 深度解读</span>
+                </div>
+
+                <div id="aiContent">
+                    <!-- AI 解读内容将动态插入这里 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 配置 ====================
+        const CONFIG = {
+            POLYMARKET_API: 'https://gamma-api.polymarket.com',
+            POLYMARKET_CLOB_API: 'https://clob.polymarket.com',
+            COZE_API: 'https://api.coze.cn/v1/chat',
+            COZE_PAT: 'pat_yap4o4YDY76sqF896Ne3uYXz9XR3pVQgCU4cVeLxruCbuAA7KnJt1XrsAKqmzqA5',
+            COZE_BOT_ID: '7585381810143100928', // 暂时用销冠AI，后续会创建专用Bot
+            MAX_MARKETS: 10,
+            MIN_VOLUME_24H: 10000
+        };
+
+        // ==================== 全局状态 ====================
+        let currentMarkets = [];
+        let currentMarket = null;
+        let trendChartInstance = null;
+
+        // ==================== 情绪指数计算 ====================
+        function calculateSentimentScore(market) {
+            // 基础分数：当前概率（0-100）
+            const probability = parseFloat(market.outcomePrices?.[0] || 0.5) * 100;
+
+            // 交易量热度分（0-20分）
+            const volume24h = parseFloat(market.volume24hr || 0);
+            const volumeScore = Math.min(volume24h / 100000 * 20, 20);
+
+            // 简化版：情绪指数 = 概率 + 交易量热度加成
+            const score = Math.min(Math.round(probability + volumeScore * 0.2), 100);
+
+            return {
+                score,
+                probability,
+                volume24h,
+                emoji: getSentimentEmoji(score),
+                label: getSentimentLabel(score),
+                color: getSentimentColor(score)
+            };
+        }
+
+        function getSentimentEmoji(score) {
+            if (score >= 85) return '🔥';
+            if (score >= 70) return '😊';
+            if (score >= 50) return '😐';
+            if (score >= 30) return '😟';
+            return '😰';
+        }
+
+        function getSentimentLabel(score) {
+            if (score >= 85) return '极度乐观';
+            if (score >= 70) return '乐观';
+            if (score >= 50) return '中性';
+            if (score >= 30) return '偏悲观';
+            return '极度悲观';
+        }
+
+        function getSentimentColor(score) {
+            if (score >= 85) return '#ff6b6b';
+            if (score >= 70) return '#4ecdc4';
+            if (score >= 50) return '#ffd93d';
+            if (score >= 30) return '#ff9a3c';
+            return '#95a5a6';
+        }
+
+        function getEventIcon(market) {
+            const question = (market.question || '').toLowerCase();
+            if (question.includes('trump') || question.includes('president') || question.includes('election')) return '🏛️';
+            if (question.includes('gpt') || question.includes('ai') || question.includes('openai')) return '🤖';
+            if (question.includes('bitcoin') || question.includes('crypto') || question.includes('eth')) return '💰';
+            if (question.includes('war') || question.includes('conflict')) return '⚔️';
+            if (question.includes('climate') || question.includes('weather')) return '🌍';
+            if (question.includes('sports') || question.includes('nba') || question.includes('nfl')) return '🏀';
+            return '📊';
+        }
+
+        // ==================== API 调用 ====================
+        async function fetchPolymarketMarkets() {
+            try {
+                const response = await fetch(`${CONFIG.POLYMARKET_API}/markets?limit=50&closed=false&archived=false`);
+                if (!response.ok) throw new Error('Failed to fetch markets');
+
+                const data = await response.json();
+
+                // 过滤和排序
+                const markets = data
+                    .filter(m => parseFloat(m.volume24hr || 0) >= CONFIG.MIN_VOLUME_24H)
+                    .sort((a, b) => parseFloat(b.volume24hr || 0) - parseFloat(a.volume24hr || 0))
+                    .slice(0, CONFIG.MAX_MARKETS);
+
+                return markets;
+            } catch (error) {
+                console.error('Error fetching markets:', error);
+                throw error;
+            }
+        }
+
+        async function fetchMarketHistory(conditionId) {
+            try {
+                // 注意：Polymarket 的历史价格 API 可能需要特定参数
+                // 这里先返回模拟数据，后续可以对接真实 API
+                return generateMockHistory();
+            } catch (error) {
+                console.error('Error fetching market history:', error);
+                return generateMockHistory();
+            }
+        }
+
+        function generateMockHistory() {
+            const days = 7;
+            const data = [];
+            let value = 50 + Math.random() * 30;
+
+            for (let i = days; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                value += (Math.random() - 0.5) * 10;
+                value = Math.max(20, Math.min(90, value));
+
+                data.push({
+                    date: date.toISOString().split('T')[0],
+                    value: Math.round(value)
+                });
+            }
+
+            return data;
+        }
+
+        async function callCozeAI(prompt) {
+            try {
+                const response = await fetch(CONFIG.COZE_API, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${CONFIG.COZE_PAT}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        bot_id: CONFIG.COZE_BOT_ID,
+                        user_id: 'polymarket_h5_user',
+                        stream: false,
+                        auto_save_history: false,
+                        additional_messages: [{
+                            role: 'user',
+                            content: prompt,
+                            content_type: 'text'
+                        }]
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Coze API error: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // 提取 AI 回复
+                if (data.messages && data.messages.length > 0) {
+                    const assistantMessage = data.messages.find(m => m.role === 'assistant');
+                    if (assistantMessage) {
+                        return assistantMessage.content;
+                    }
+                }
+
+                throw new Error('No response from AI');
+            } catch (error) {
+                console.error('Error calling Coze AI:', error);
+                throw error;
+            }
+        }
+
+        function buildAIPrompt(market, sentiment) {
+            const question = market.question || '未知事件';
+            const probability = sentiment.probability.toFixed(1);
+            const volume = (sentiment.volume24h / 1000).toFixed(0);
+            const score = sentiment.score;
+
+            return `你是一位专业的 Polymarket 市场情绪分析师。请分析以下预测市场事件的情绪状态：
+
+事件：${question}
+当前概率：${probability}%
+24小时交易量：$${volume}K
+情绪指数：${score}/100 (${sentiment.label})
+
+请按照以下4个模块提供分析，每个模块用 "### 模块标题" 开头，内容简洁专业：
+
+### 📈 情绪趋势分析
+（分析当前情绪状态，为什么是这个水平，可能的影响因素）
+
+### 💡 数据洞察
+（解读关键数据指标，概率、交易量、活跃度的含义）
+
+### ⚠️ 风险提示
+（情绪过热或过冷的风险，需要注意的点）
+
+### 📊 市场启示
+（这个情绪指数对用户的启示，类似事件的参考）
+
+要求：
+1. 每个模块2-3句话，简洁有力
+2. 使用专业但易懂的语言
+3. 给出可操作的洞察
+4. 避免模糊的陈述`;
+        }
+
+        // ==================== UI 渲染 ====================
+        function renderMarkets(markets) {
+            const listEl = document.getElementById('eventList');
+
+            if (!markets || markets.length === 0) {
+                listEl.innerHTML = '<div class="error-message">暂无热门市场数据</div>';
+                return;
+            }
+
+            listEl.innerHTML = markets.map(market => {
+                const sentiment = calculateSentimentScore(market);
+                const icon = getEventIcon(market);
+                const volume = (parseFloat(market.volume24hr || 0) / 1000).toFixed(0);
+
+                return `
+                    <div class="event-card" onclick="showDetail('${market.id}')">
+                        <div class="event-header">
+                            <div class="event-icon">${icon}</div>
+                            <div class="event-title">${market.question || '未知事件'}</div>
+                        </div>
+
+                        <div class="event-meta">
+                            <div class="event-meta-item">
+                                💰 $${volume}K
+                            </div>
+                            <div class="event-meta-item">
+                                📊 ${sentiment.score}
+                            </div>
+                        </div>
+
+                        <div class="sentiment-bar">
+                            <div class="sentiment-label">情绪指数</div>
+                            <div class="sentiment-progress">
+                                <div class="sentiment-fill" style="width: ${sentiment.score}%; background: ${sentiment.color};"></div>
+                            </div>
+                            <div class="sentiment-value" style="color: ${sentiment.color};">
+                                ${sentiment.emoji} ${sentiment.score}
+                            </div>
+                        </div>
+
+                        <button class="view-ai-btn" onclick="event.stopPropagation(); showDetail('${market.id}')">
+                            查看 AI 解读 →
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            // 更新时间
+            const now = new Date();
+            document.getElementById('updateTime').textContent =
+                `最后更新：${now.toLocaleTimeString('zh-CN')}`;
+        }
+
+        function showDetail(marketId) {
+            const market = currentMarkets.find(m => m.id === marketId);
+            if (!market) return;
+
+            currentMarket = market;
+            const sentiment = calculateSentimentScore(market);
+
+            // 显示详情页
+            document.getElementById('homePage').style.display = 'none';
+            document.getElementById('detailPage').classList.add('active');
+
+            // 设置标题
+            document.getElementById('detailTitle').textContent = market.question || '未知事件';
+            document.getElementById('detailSubtitle').textContent =
+                market.outcomes ? market.outcomes.join(' / ') : '';
+
+            // 设置情绪仪表盘
+            document.getElementById('gaugeEmoji').textContent = sentiment.emoji;
+            document.getElementById('gaugeValue').textContent = sentiment.score;
+            document.getElementById('gaugeLabel').textContent = sentiment.label;
+            document.getElementById('gaugeBarFill').style.width = sentiment.score + '%';
+
+            // 渲染趋势图
+            renderTrendChart();
+
+            // 加载 AI 解读
+            loadAIAnalysis(market, sentiment);
+
+            // 滚动到顶部
+            window.scrollTo(0, 0);
+        }
+
+        function showHomePage() {
+            document.getElementById('homePage').style.display = 'block';
+            document.getElementById('detailPage').classList.remove('active');
+            currentMarket = null;
+        }
+
+        function renderTrendChart() {
+            const chartEl = document.getElementById('trendChart');
+
+            if (!trendChartInstance) {
+                trendChartInstance = echarts.init(chartEl);
+            }
+
+            // 获取历史数据（这里用模拟数据）
+            const historyData = generateMockHistory();
+
+            const option = {
+                grid: {
+                    left: 50,
+                    right: 20,
+                    top: 20,
+                    bottom: 40
+                },
+                xAxis: {
+                    type: 'category',
+                    data: historyData.map(d => d.date.slice(5)),
+                    axisLine: { lineStyle: { color: '#999' } },
+                    axisLabel: { color: '#666', fontSize: 11 }
+                },
+                yAxis: {
+                    type: 'value',
+                    min: 0,
+                    max: 100,
+                    axisLine: { lineStyle: { color: '#999' } },
+                    axisLabel: { color: '#666', fontSize: 11 },
+                    splitLine: { lineStyle: { color: '#e0e0e0' } }
+                },
+                series: [{
+                    type: 'line',
+                    data: historyData.map(d => d.value),
+                    smooth: true,
+                    lineStyle: {
+                        color: '#667eea',
+                        width: 3
+                    },
+                    areaStyle: {
+                        color: {
+                            type: 'linear',
+                            x: 0, y: 0, x2: 0, y2: 1,
+                            colorStops: [
+                                { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                                { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                            ]
+                        }
+                    },
+                    itemStyle: {
+                        color: '#667eea'
+                    }
+                }],
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: '{b}<br/>情绪指数: {c}'
+                }
+            };
+
+            trendChartInstance.setOption(option);
+        }
+
+        async function loadAIAnalysis(market, sentiment) {
+            const aiContentEl = document.getElementById('aiContent');
+
+            // 显示加载状态
+            aiContentEl.innerHTML = `
+                <div class="ai-loading">
+                    <div class="ai-loading-spinner"></div>
+                    <div>AI 正在分析中...</div>
+                </div>
+            `;
+
+            try {
+                const prompt = buildAIPrompt(market, sentiment);
+                const aiResponse = await callCozeAI(prompt);
+
+                // 解析 AI 响应并渲染
+                renderAIAnalysis(aiResponse);
+            } catch (error) {
+                console.error('AI analysis error:', error);
+                aiContentEl.innerHTML = `
+                    <div class="error-message">
+                        AI 解读加载失败，请稍后重试
+                    </div>
+                `;
+            }
+        }
+
+        function renderAIAnalysis(aiText) {
+            const aiContentEl = document.getElementById('aiContent');
+
+            // 解析 AI 响应（按 ### 分割）
+            const sections = aiText.split('###').filter(s => s.trim());
+
+            if (sections.length === 0) {
+                // 如果没有按预期格式返回，直接显示全文
+                aiContentEl.innerHTML = `
+                    <div class="ai-module">
+                        <div class="ai-module-content">${aiText}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            // 渲染各个模块
+            aiContentEl.innerHTML = sections.map(section => {
+                const lines = section.trim().split('\n');
+                const title = lines[0].trim();
+                const content = lines.slice(1).join('\n').trim();
+
+                return `
+                    <div class="ai-module">
+                        <div class="ai-module-header">
+                            <span class="ai-module-icon">${getModuleIcon(title)}</span>
+                            <span>${title}</span>
+                        </div>
+                        <div class="ai-module-content">${content}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getModuleIcon(title) {
+            if (title.includes('趋势')) return '📈';
+            if (title.includes('洞察')) return '💡';
+            if (title.includes('风险')) return '⚠️';
+            if (title.includes('启示')) return '📊';
+            return '💬';
+        }
+
+        // ==================== 初始化 ====================
+        async function loadMarkets() {
+            const refreshBtn = document.getElementById('refreshBtn');
+            const listEl = document.getElementById('eventList');
+
+            // 禁用刷新按钮
+            refreshBtn.disabled = true;
+            refreshBtn.innerHTML = '<span>⏳</span><span>加载中...</span>';
+
+            // 显示加载骨架
+            listEl.innerHTML = `
+                <div class="loading-skeleton"></div>
+                <div class="loading-skeleton"></div>
+                <div class="loading-skeleton"></div>
+            `;
+
+            try {
+                const markets = await fetchPolymarketMarkets();
+                currentMarkets = markets;
+                renderMarkets(markets);
+            } catch (error) {
+                console.error('Error loading markets:', error);
+                listEl.innerHTML = `
+                    <div class="error-message">
+                        加载失败，请检查网络连接后重试
+                    </div>
+                `;
+            } finally {
+                // 恢复刷新按钮
+                refreshBtn.disabled = false;
+                refreshBtn.innerHTML = '<span>🔄</span><span>刷新数据</span>';
+            }
+        }
+
+        // 页面加载时自动获取数据
+        window.addEventListener('DOMContentLoaded', () => {
+            loadMarkets();
+        });
+
+        // 响应式图表
+        window.addEventListener('resize', () => {
+            if (trendChartInstance) {
+                trendChartInstance.resize();
+            }
+        });
+    </script>
+</body>
+</html>
